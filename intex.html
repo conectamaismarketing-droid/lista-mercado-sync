@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🛒 Lista de Compras – 24/10/2025 (sincronizada)</title>
+<style>
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: linear-gradient(180deg, #0b1220, #0f172a);
+    color: #e2e8f0;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    background: #101827;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 10;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: #f1f5f9;
+    font-weight: 600;
+    text-align: center;
+  }
+  input[type="search"] {
+    width: 90%;
+    padding: 8px;
+    border-radius: 8px;
+    border: none;
+    outline: none;
+    margin-top: 8px;
+    font-size: 1rem;
+    background: #ffffff;
+    color: #000;
+  }
+  .counter {
+    font-size: 0.9rem;
+    margin-top: 6px;
+    color: #9ca3af;
+  }
+  main {
+    padding: 20px;
+    display: grid;
+    gap: 16px;
+  }
+  section {
+    background: #101827;
+    border: 1px solid #263043;
+    border-radius: 16px;
+    padding: 12px 16px;
+  }
+  h2 {
+    margin: 0 0 12px 0;
+    font-size: 1.1rem;
+    color: #f1f5f9;
+    font-weight: 600;
+    line-height: 1.4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .badge {
+    background: #263043;
+    color: #22c55e;
+    padding: 2px 8px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    margin-right: 6px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  label {
+    display: flex;
+    align-items: flex-start;
+    line-height: 1.4;
+    margin-bottom: 10px;
+    font-size: 1rem;
+    cursor: pointer;
+    color: #e2e8f0;
+  }
+  input[type="checkbox"] {
+    transform: scale(1.4);
+    accent-color: #22c55e;
+    margin-right: 10px;
+    cursor: pointer;
+  }
+
+  /* ajuda nas telas maiores */
+  @media(min-width:768px){
+    header { align-items: flex-start; }
+    h1 { text-align:left; }
+    input[type="search"] { max-width: 320px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛒 Lista de Compras – 24/10/2025</h1>
+  <input type="search" id="search" placeholder="Buscar item...">
+  <div class="counter" id="counter">0 de 0 itens concluídos</div>
+</header>
+
+<main id="list"></main>
+
+<!-- FIREBASE E LÓGICA DA LISTA -->
+<script type="module">
+  // Importando Firebase direto do CDN usando a sintaxe modular.
+  // Esse formato (import {...} from "https://www.gstatic.com/firebasejs/x.y.z/...") é suportado oficialmente
+  // pra usar Firebase só com um HTML estático, sem build nem bundler. :contentReference[oaicite:2]{index=2}
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+  import { getDatabase, ref, onValue, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+  // === SUA CONFIG DO FIREBASE (direto do console) ===
+  const firebaseConfig = {
+    apiKey: "AIzaSyAPIJ_b7z10vIeAiMk-kCSXQHPGFElwnR4",
+    authDomain: "lista-mercado-d0e3a.firebaseapp.com",
+    databaseURL: "https://lista-mercado-d0e3a-default-rtdb.firebaseio.com",
+    projectId: "lista-mercado-d0e3a",
+    storageBucket: "lista-mercado-d0e3a.firebasestorage.app",
+    messagingSenderId: "263853936563",
+    appId: "1:263853936563:web:7188e009a2e3c74e0d45c6"
+  };
+
+  // Inicializa Firebase
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  // Caminho no Realtime Database onde vamos salvar os checks.
+  // IMPORTANTE: nada de "/" no nome senão vira subpasta.
+  const LIST_KEY = "checklist_2025_10_24";
+
+  // Definição da lista (mesma organização do seu HTML atual)
+  // Obs: mantenho exatamente os nomes que já estavam aparecendo pra vocês, porque eles viram o ID do item.
+  const DATA = {
+    "17 – Lava-roupas": [
+      "Sabão líquido",
+      "Sabão em pó (pacote pequeno)",
+      "Amaciante"
+    ],
+    "16 – Limpeza": [
+      "Água sanitária",
+      "Uau perfumes (para limpar piso)"
+    ],
+    "09 – Massas": [
+      "Massa para sopa"
+    ],
+    "06 – Cereais": [
+      "Arroz",
+      "Feijão",
+      "Açúcar",
+      "Cuscuz (5 pacotes)"
+    ],
+    "05 – Biscoitos": [
+      "Biscoito rancheiro sabor chocolate (sem lactose) – 4 pacotes"
+    ],
+    "04 – Snacks": [
+      "Salgadinhos – 4 pacotes",
+      "Milho para pipoca"
+    ],
+    "02 – Leites/Achocolatados": [
+      "Leite líquido 2 L",
+      "Leite sem lactose 1 L",
+      "Leite em pó"
+    ],
+    "Padaria": [
+      "Pão de forma"
+    ],
+    // Hortifrúti precisa manter nossa ordem de coleta
+    // Cebola → Alho → Aipim/Mandioca → Batata doce → Batata inglesa → Tomate → Pimenta →
+    // Cenoura → Chuchu → Beterraba → Banana → Manga → Abacaxi → Laranja → Maracujá →
+    // Mamão → Maçã → Abacate → Alface → Uva verde → Brócolis
+    "Hortifrúti": [
+      "Cebola (4 unid)",
+      "Tomate (4 unid)",
+      "Pimentão (4 unid)",
+      "Batata inglesa (4 unid)",
+      "Laranja",
+      "Limão (5 unid)",
+      "Maçã",
+      "Uva verde sem caroço",
+      "Brócolis"
+    ]
+  };
+
+  // Utilitários
+  const listContainer = document.getElementById("list");
+  const counterEl = document.getElementById("counter");
+  const searchInput = document.getElementById("search");
+
+  // Guardar referência pra cada checkbox no DOM
+  // { itemId: <input type="checkbox"> }
+  const checkboxElems = {};
+
+  // Gera um ID limpo e estável para cada item, baseado no texto do item
+  function makeItemId(txt){
+    return txt
+      .toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "") // tira acento
+      .replace(/[^a-z0-9]+/g,"_")                      // troca espaços/acentos por _
+      .replace(/^_+|_+$/g,"");                         // limpa _ sobrando
+  }
+
+  // Monta visualmente as sections e os checkboxes
+  function renderList(){
+    listContainer.innerHTML = "";
+    Object.entries(DATA).forEach(([sectionName, items]) => {
+      const sec = document.createElement("section");
+
+      const titleEl = document.createElement("h2");
+      // Pegar o "número" do corredor pra badge: tudo antes do primeiro espaço
+      const badgeNum = sectionName.split(" ")[0].replace("–","").trim();
+      titleEl.innerHTML = `<span class="badge">${badgeNum}</span> ${sectionName}`;
+      sec.appendChild(titleEl);
+
+      items.forEach(itemText => {
+        const id = makeItemId(itemText);
+
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.dataset.itemId = id; // guardamos o ID aqui
+
+        // onChange → grava no Firebase esse item
+        input.addEventListener("change", () => {
+          const updates = {};
+          updates[id] = input.checked ? true : false;
+          // update() faz merge parcial naquele nó, sem apagar o resto
+          update(ref(db, LIST_KEY), updates);
+        });
+
+        // salva a referência desse input pra atualizar quando chegar dado remoto
+        checkboxElems[id] = input;
+
+        label.appendChild(input);
+        label.appendChild(document.createTextNode(itemText));
+        sec.appendChild(label);
+      });
+
+      listContainer.appendChild(sec);
+    });
+  }
+
+  // Atualiza contador "X de Y itens concluídos"
+  function updateCounter(){
+    const allIds = Object.keys(checkboxElems);
+    const total = allIds.length;
+    let done = 0;
+    allIds.forEach(id => {
+      if (checkboxElems[id].checked) done++;
+    });
+    counterEl.textContent = `${done} de ${total} itens concluídos`;
+  }
+
+  // Escuta o banco em tempo real e aplica no DOM
+  function startRealtimeSync(){
+    // onValue = ouvir mudanças ao vivo em LIST_KEY
+    onValue(ref(db, LIST_KEY), (snapshot) => {
+      const data = snapshot.val() || {};
+      // data deve ser algo tipo { "salao_liquido": true, "arroz": false, ... }
+      Object.entries(checkboxElems).forEach(([id, cb]) => {
+        cb.checked = !!data[id];
+      });
+      updateCounter();
+    });
+  }
+
+  // Filtro de busca
+  function setupSearch(){
+    searchInput.addEventListener("input", e => {
+      const term = e.target.value.toLowerCase();
+      // cada label é 1 item
+      document.querySelectorAll("label").forEach(l => {
+        const text = l.textContent.toLowerCase();
+        l.style.display = text.includes(term) ? "flex" : "none";
+      });
+    });
+  }
+
+  // Inicializa tudo
+  renderList();
+  startRealtimeSync();
+  setupSearch();
+  updateCounter();
+</script>
+
+</body>
+</html>
